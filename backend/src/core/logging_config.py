@@ -16,7 +16,7 @@ def setup_logging() -> None:
             "%(asctime)s | "
             "%(levelname)s | "
             "%(name)s | "
-            "%(message)s"
+            "%(message)s" 
         ),
         datefmt="%Y-%m-%d %H:%M:%S",
         force=True,
