@@ -293,3 +293,38 @@ def test_false_positive_alert_allows_new_alert():
 
     assert first_alert["alert_id"] != second_alert["alert_id"]
     assert manager.get_alert_count() == 2
+
+def test_reverse_direction_updates_existing_alert():
+    manager = AlertManager()
+
+    original_flow = {
+        "src_ip": "192.168.1.10",
+        "dst_ip": "8.8.8.8",
+        "src_port": 54321,
+        "dst_port": 443,
+        "protocol": 6,
+    }
+
+    reverse_flow = {
+        "src_ip": "8.8.8.8",
+        "dst_ip": "192.168.1.10",
+        "src_port": 443,
+        "dst_port": 54321,
+        "protocol": 6,
+    }
+
+    result = {
+        "label": "ATTACK",
+        "confidence": 98.75,
+    }
+
+    first_alert = manager.create_alert(original_flow, result)
+    second_alert = manager.create_alert(reverse_flow, result)
+
+    assert first_alert["alert_id"] == second_alert["alert_id"]
+    assert second_alert["occurrence_count"] == 2
+    assert manager.get_alert_count() == 1
+
+    # Original alert details must remain unchanged.
+    assert second_alert["source_ip"] == "192.168.1.10"
+    assert second_alert["destination_ip"] == "8.8.8.8"

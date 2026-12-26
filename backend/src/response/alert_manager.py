@@ -43,22 +43,30 @@ class AlertManager:
         return "NEW"
 
     def find_duplicate_alert(self, flow: dict, now: datetime):
-        """Find an active alert for the same network flow."""
+        """Find an active alert for the same bidirectional network flow."""
 
         for alert in reversed(self.alerts):
 
             if alert["status"] in {"RESOLVED", "FALSE_POSITIVE"}:
                 continue
 
-            same_flow = (
+            same_direction = (
                 alert["source_ip"] == flow.get("src_ip")
                 and alert["destination_ip"] == flow.get("dst_ip")
                 and alert["source_port"] == flow.get("src_port")
                 and alert["destination_port"] == flow.get("dst_port")
-                and alert["protocol"] == flow.get("protocol")
             )
 
-            if not same_flow:
+            reverse_direction = (
+                alert["source_ip"] == flow.get("dst_ip")
+                and alert["destination_ip"] == flow.get("src_ip")
+                and alert["source_port"] == flow.get("dst_port")
+                and alert["destination_port"] == flow.get("src_port")
+            )
+
+            same_protocol = alert["protocol"] == flow.get("protocol")
+
+            if not (same_direction or reverse_direction) or not same_protocol:
                 continue
 
             last_seen = datetime.fromisoformat(alert["last_seen"])
