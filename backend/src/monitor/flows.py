@@ -20,12 +20,19 @@ class FlowAggregator:
             src_ip = ip.src
             dst_ip = ip.dst
             protocol = ip.proto
+            packet_size = (
+                int(ip.len)
+                if ip.len is not None
+                else len(ip)
+            )       
 
         elif packet.haslayer(IPv6):
             ip = packet[IPv6]
             src_ip = ip.src
             dst_ip = ip.dst
             protocol = ip.nh
+
+            packet_size = len(ip)
 
         else:
             return None
@@ -48,7 +55,7 @@ class FlowAggregator:
             "dst_port": dst_port,
             "protocol": protocol,
             "timestamp": float(packet.time),
-            "packet_size": len(packet),
+            "packet_size": packet_size,
             "tcp_flags": int(packet[TCP].flags)
             if packet.haslayer(TCP) else 0,
         }

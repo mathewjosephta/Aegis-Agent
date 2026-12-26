@@ -2,6 +2,30 @@
 from scapy.all import sniff
 
 from src.monitor.flows import FlowAggregator
+from src.detection.engine import DetectionEngine
+
+
+def display_detection(flow, engine):
+    """Classify and display a completed network flow."""
+
+    result = engine.predict(flow)
+
+    print("\n" + "=" * 55)
+    print("[NETWORK FLOW DETECTED]")
+    print("=" * 55)
+
+    print(f"Source IP       : {flow['src_ip']}")
+    print(f"Destination IP  : {flow['dst_ip']}")
+    print(f"Source Port     : {flow['src_port']}")
+    print(f"Destination Port: {flow['dst_port']}")
+
+    print(f"Protocol        : {flow['protocol']}")
+    print(f"Packets         : {flow['total_fwd_packets'] + flow['total_bwd_packets']}")
+
+    print("-" * 55)
+    print(f"ML Prediction   : {result['label']}")
+    print(f"Confidence      : {result['confidence']}%")
+    print("=" * 55)
 
 
 def start_monitoring(
@@ -11,17 +35,19 @@ def start_monitoring(
 ):
     print(f"Starting monitoring on: {interface}")
 
-    # Create a flow aggregator for this monitoring session.
+    # Initialize flow aggregation.
     aggregator = FlowAggregator(idle_timeout=30)
 
+    # Load the trained ML detection model.
+    engine = DetectionEngine()
+
     def process_packet(packet):
-        # Add each captured packet to the appropriate flow.
+        # Add captured packet to the flow aggregator.
         completed_flows = aggregator.add_packet(packet)
 
-        # Display flows that have reached their idle timeout.
+        # Classify every completed flow.
         for flow in completed_flows:
-            print("\n[COMPLETED FLOW]")
-            print(flow)
+            display_detection(flow, engine)
 
     try:
         sniff(
@@ -33,12 +59,11 @@ def start_monitoring(
         )
 
     finally:
-        # Flush any remaining flows when capture stops.
+        # Process all remaining flows when capture stops.
         remaining_flows = aggregator.flush_all()
 
         for flow in remaining_flows:
-            print("\n[COMPLETED FLOW]")
-            print(flow)
+            display_detection(flow, engine)
 
         print("\nMonitoring stopped.")
 
