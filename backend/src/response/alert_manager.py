@@ -22,11 +22,16 @@ class AlertManager:
         else:
             return "LOW"
 
+    def determine_status(self, confidence: float) -> str:
+        """Determine whether an alert needs manual review."""
+
+        if confidence < 75:
+            return "NEEDS_REVIEW"
+
+        return "NEW"
+
     def create_alert(self, flow: dict, result: dict):
-        """
-        Create an alert when the detection engine
-        identifies a network flow as an attack.
-        """
+        """Create an alert for traffic classified as an attack."""
 
         if result.get("label") != "ATTACK":
             return None
@@ -45,7 +50,7 @@ class AlertManager:
             "protocol": flow.get("protocol"),
             "prediction": result["label"],
             "confidence": confidence,
-            "status": "NEW",
+            "status": self.determine_status(confidence),
         }
 
         self.alerts.append(alert)
@@ -61,3 +66,4 @@ class AlertManager:
         """Return the total number of generated alerts."""
 
         return len(self.alerts)
+    

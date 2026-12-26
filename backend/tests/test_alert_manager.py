@@ -49,3 +49,29 @@ def test_benign_traffic_does_not_create_alert():
 
     assert alert is None
     assert manager.get_alert_count() == 0
+
+
+def test_low_confidence_attack_needs_review():
+    manager = AlertManager()
+
+    flow = {
+        "src_ip": "192.168.1.9",
+        "dst_ip": "224.0.0.22",
+        "src_port": 0,
+        "dst_port": 0,
+        "protocol": 2,
+    }
+
+    result = {
+        "label": "ATTACK",
+        "confidence": 52.44,
+    }
+
+    alert = manager.create_alert(flow, result)
+
+    assert alert is not None
+    assert alert["prediction"] == "ATTACK"
+    assert alert["confidence"] == 52.44
+    assert alert["severity"] == "LOW"
+    assert alert["status"] == "NEEDS_REVIEW"
+    assert manager.get_alert_count() == 1
