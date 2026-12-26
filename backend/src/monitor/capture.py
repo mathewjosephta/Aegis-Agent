@@ -3,10 +3,34 @@ from scapy.all import sniff
 
 from src.monitor.flows import FlowAggregator
 from src.detection.engine import DetectionEngine
+from src.response.alert_manager import AlertManager
 
 
-def display_detection(flow, engine):
-    """Classify and display a completed network flow."""
+def display_alert(alert):
+    """Display a generated security alert."""
+
+    print("\n" + "=" * 55)
+    print("             AEGIS SECURITY ALERT")
+    print("=" * 55)
+
+    print(f"Alert ID        : {alert['alert_id']}")
+    print(f"Timestamp       : {alert['timestamp']}")
+    print(f"Severity        : {alert['severity']}")
+    print(f"Alert Type      : {alert['alert_type']}")
+    print(f"Source IP       : {alert['source_ip']}")
+    print(f"Destination IP  : {alert['destination_ip']}")
+    print(f"Source Port     : {alert['source_port']}")
+    print(f"Destination Port: {alert['destination_port']}")
+    print(f"Protocol        : {alert['protocol']}")
+    print(f"Prediction      : {alert['prediction']}")
+    print(f"Confidence      : {alert['confidence']}%")
+    print(f"Status          : {alert['status']}")
+
+    print("=" * 55)
+
+
+def display_detection(flow, engine, alert_manager):
+    """Classify a completed network flow and generate alerts."""
 
     result = engine.predict(flow)
 
@@ -27,6 +51,12 @@ def display_detection(flow, engine):
     print(f"Confidence      : {result['confidence']}%")
     print("=" * 55)
 
+    # Generate an alert if the flow is classified as an attack.
+    alert = alert_manager.create_alert(flow, result)
+
+    if alert:
+        display_alert(alert)
+
 
 def start_monitoring(
     interface: str,
@@ -41,13 +71,16 @@ def start_monitoring(
     # Load the trained ML detection model.
     engine = DetectionEngine()
 
+    # Initialize the alert manager.
+    alert_manager = AlertManager()
+
     def process_packet(packet):
         # Add captured packet to the flow aggregator.
         completed_flows = aggregator.add_packet(packet)
 
-        # Classify every completed flow.
+        # Classify completed flows and generate alerts.
         for flow in completed_flows:
-            display_detection(flow, engine)
+            display_detection(flow, engine, alert_manager)
 
     try:
         sniff(
@@ -63,9 +96,10 @@ def start_monitoring(
         remaining_flows = aggregator.flush_all()
 
         for flow in remaining_flows:
-            display_detection(flow, engine)
+            display_detection(flow, engine, alert_manager)
 
         print("\nMonitoring stopped.")
+        print(f"Total security alerts: {alert_manager.get_alert_count()}")
 
 
 if __name__ == "__main__":
