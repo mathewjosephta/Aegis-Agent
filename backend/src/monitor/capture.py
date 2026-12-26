@@ -25,6 +25,7 @@ def display_alert(alert):
     print(f"Prediction      : {alert['prediction']}")
     print(f"Confidence      : {alert['confidence']}%")
     print(f"Status          : {alert['status']}")
+    print(f"Occurrences     : {alert['occurrence_count']}")
 
     print("=" * 55)
 
@@ -44,7 +45,10 @@ def display_detection(flow, engine, alert_manager):
     print(f"Destination Port: {flow['dst_port']}")
 
     print(f"Protocol        : {flow['protocol']}")
-    print(f"Packets         : {flow['total_fwd_packets'] + flow['total_bwd_packets']}")
+    print(
+        f"Packets         : "
+        f"{flow['total_fwd_packets'] + flow['total_bwd_packets']}"
+    )
 
     print("-" * 55)
     print(f"ML Prediction   : {result['label']}")
@@ -63,7 +67,16 @@ def start_monitoring(
     packet_count: int = 0,
     timeout: int = 30,
 ):
-    print(f"Starting monitoring on: {interface}")
+    """Start network monitoring and threat detection."""
+
+    print("=" * 55)
+    print("          AEGIS NETWORK MONITORING")
+    print("=" * 55)
+
+    print(f"Interface       : {interface}")
+    print(f"Packet limit    : {packet_count if packet_count else 'Unlimited'}")
+    print(f"Timeout         : {timeout} seconds")
+    print("=" * 55)
 
     # Initialize flow aggregation.
     aggregator = FlowAggregator(idle_timeout=30)
@@ -75,14 +88,16 @@ def start_monitoring(
     alert_manager = AlertManager()
 
     def process_packet(packet):
-        # Add captured packet to the flow aggregator.
+        """Process captured packets and detect completed flows."""
+
         completed_flows = aggregator.add_packet(packet)
 
-        # Classify completed flows and generate alerts.
         for flow in completed_flows:
             display_detection(flow, engine, alert_manager)
 
     try:
+        print("\nStarting packet capture...\n")
+
         sniff(
             iface=interface,
             prn=process_packet,
@@ -91,15 +106,40 @@ def start_monitoring(
             timeout=timeout,
         )
 
+    except KeyboardInterrupt:
+        print("\nMonitoring interrupted by user.")
+
     finally:
         # Process all remaining flows when capture stops.
+        print("\nProcessing remaining network flows...")
+
         remaining_flows = aggregator.flush_all()
 
         for flow in remaining_flows:
             display_detection(flow, engine, alert_manager)
 
-        print("\nMonitoring stopped.")
-        print(f"Total security alerts: {alert_manager.get_alert_count()}")
+        # Display monitoring summary.
+        stats = alert_manager.get_alert_statistics()
+
+        print("\n" + "=" * 55)
+        print("          AEGIS MONITORING SUMMARY")
+        print("=" * 55)
+
+        print(f"Total Alerts    : {stats['total_alerts']}")
+        print(f"Unresolved      : {stats['unresolved_alerts']}")
+
+        print("\nAlerts by Severity:")
+
+        for severity, count in stats["by_severity"].items():
+            print(f"{severity:<16}: {count}")
+
+        print("\nAlerts by Status:")
+
+        for status, count in stats["by_status"].items():
+            print(f"{status:<16}: {count}")
+
+        print("=" * 55)
+        print("Monitoring stopped.")
 
 
 if __name__ == "__main__":
